@@ -30,6 +30,7 @@ jobs:
       - run: yarn compile
       - run: yarn tsc
 
+      - run: docker pull ethpandaops/geth:master
       - run: yarn run ci
 
   gas-checks:
