@@ -18,6 +18,8 @@ import "../pqc/IMlDsa65Verifier.sol";
 contract TestMlDsaVerifier is IMlDsa65Verifier {
     mapping(bytes32 => bool) public shouldVerify;
 
+    // signature must match IMlDsa65Verifier.setKey (memory param)
+    // solhint-disable-next-line gas-calldata-parameters
     function setKey(bytes memory pubkey) external pure returns (bytes memory pk) {
         return pubkey;
     }

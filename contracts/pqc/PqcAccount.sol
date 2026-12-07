@@ -32,6 +32,9 @@ contract PqcAccount is BaseAccount, TokenCallbackHandler, UUPSUpgradeable, Initi
 
     event PqcAccountInitialized(IEntryPoint indexed entryPoint, IMlDsa65Verifier indexed verifier);
 
+    error OnlyEntryPointOrSelf(address sender);
+    error UpgradeNotFromUserOp(address sender);
+
     // solhint-disable-next-line no-empty-blocks
     receive() external payable {}
 
@@ -95,12 +98,13 @@ contract PqcAccount is BaseAccount, TokenCallbackHandler, UUPSUpgradeable, Initi
      * -- see _requireForExecute / BaseAccount's default (EntryPoint-only).
      */
     function withdrawDepositTo(address payable withdrawAddress, uint256 amount) public virtual {
-        require(msg.sender == address(entryPoint()) || msg.sender == address(this));
+        if (msg.sender != address(entryPoint()) && msg.sender != address(this)) revert OnlyEntryPointOrSelf(msg.sender);
         entryPoint().withdrawTo(withdrawAddress, amount);
     }
 
     function _authorizeUpgrade(address newImplementation) internal view override {
         (newImplementation);
-        require(msg.sender == address(this), "PqcAccount: upgrade must go through a validated UserOperation");
+        // upgrades must go through a validated UserOperation (execute -> self-call)
+        if (msg.sender != address(this)) revert UpgradeNotFromUserOp(msg.sender);
     }
 }

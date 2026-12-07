@@ -155,4 +155,3 @@ describe('VerifyingPaymaster', function () {
     expect(hash1).to.not.equal(hash2)
   })
 })
-
