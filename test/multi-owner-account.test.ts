@@ -99,7 +99,9 @@ describe('MultiOwnerAccount', function () {
 
     it('non-owner should not be able to add an owner', async () => {
       const stranger = ethers.provider.getSigner(1)
-      await expect(account.connect(stranger).callStatic.addOwner(owner3.address)).to.be.revertedWith('OnlyOwner')
+      // hardhat can't decode a custom error raised in a modifier behind a proxy, so match the selector directly
+      const err = await account.connect(stranger).callStatic.addOwner(owner3.address).then(() => undefined, e => e)
+      expect(err?.error?.data?.data).to.equal(account.interface.getSighash('OnlyOwner()'))
     })
   })
 

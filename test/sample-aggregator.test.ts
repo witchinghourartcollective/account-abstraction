@@ -11,7 +11,6 @@ import {
 } from '../typechain'
 import {
   createAccountOwner,
-  createAddress,
   deployEntryPoint
 } from './testutils'
 import { getUserOpHash, packUserOp, fillUserOpDefaults } from './UserOp'
@@ -148,4 +147,3 @@ describe('SampleAggregator', function () {
     })
   })
 })
-
