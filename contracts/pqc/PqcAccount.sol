@@ -116,7 +116,10 @@ contract PqcAccount is BaseAccount, TokenCallbackHandler, UUPSUpgradeable, Initi
         if (msg.sender != address(this)) revert OnlySelf(msg.sender);
         bytes memory newBlob = newVerifier.setKey(keyInput);
         bytes32 digest = migrationDigest(newVerifier, keyInput);
-        if (newVerifier.verify(newBlob, digest, proof) != IMlDsa65Verifier.verify.selector) {
+        if (
+            verifier().verify(pqcPublicKeyBlob, digest, proof) != IMlDsa65Verifier.verify.selector ||
+            newVerifier.verify(newBlob, digest, proof) != IMlDsa65Verifier.verify.selector
+        ) {
             revert MigrationProofInvalid();
         }
         emit VerifierMigrated(verifier(), newVerifier);

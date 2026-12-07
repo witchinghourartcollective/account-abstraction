@@ -60,6 +60,7 @@ describe('PqcAccount with real ML-DSA-65', function () {
 
     const precompile = await new TestMlDsa65Precompile__factory(ethersSigner).deploy(zknox.address)
     await precompile.register(key.publicKey, key.zknoxKeyBlob, { gasLimit: 15e6 })
+    await precompile.register(otherKey.publicKey, otherKey.zknoxKeyBlob, { gasLimit: 15e6 })
     precompileVerifier = await new MlDsa65PrecompileVerifier__factory(ethersSigner).deploy(precompile.address)
   })
 
@@ -147,10 +148,16 @@ describe('PqcAccount with real ML-DSA-65', function () {
       .map(e => e.args.revertReason)
     const execute = (target: string, value: number, data: string): string =>
       account.interface.encodeFunctionData('execute', [target, value, data])
+    const expectSuccessfulUserOperation = (rcpt: ContractReceipt): void => {
+      const event = rcpt.events?.find(e =>
+        e.address.toLowerCase() === entryPoint.address.toLowerCase() && e.event === 'UserOperationEvent')
+      expect(event?.args?.success).to.equal(true)
+    }
 
     it('executes a UserOperation signed with the real key', async () => {
       const rcpt = await sendOp(execute(beneficiary, 1, '0x'), key)
       console.log('        handleOps gas, ZKNox verifier:', rcpt.gasUsed.toString())
+      expectSuccessfulUserOperation(rcpt)
       expect(await ethers.provider.getBalance(beneficiary)).to.be.gt(1)
       expect(await account.verifier()).to.equal(zknox.address)
     })
@@ -175,6 +182,17 @@ describe('PqcAccount with real ML-DSA-65', function () {
       expect(await account.verifier()).to.equal(zknox.address)
     })
 
+    it('does not migrate to a different key even when that key proves the destination handle', async () => {
+      const digest = await account.migrationDigest(precompileVerifier.address, otherKey.publicKey)
+      const proof = sign(otherKey, digest)
+      const newBlob = await precompileVerifier.callStatic.setKey(otherKey.publicKey)
+      expect(await precompileVerifier.verify(newBlob, digest, proof)).to.equal(MAGIC)
+      const call = account.interface.encodeFunctionData('migrateVerifier', [precompileVerifier.address, otherKey.publicKey, proof])
+      const rcpt = await sendOp(execute(account.address, 0, call), key)
+      expect(revertReasons(rcpt)).to.deep.equal([account.interface.getSighash('MigrationProofInvalid()')])
+      expect(await account.verifier()).to.equal(zknox.address)
+    })
+
     it('migrates to the precompile adapter with the same key, which then validates UserOperations', async () => {
       const digest = await account.migrationDigest(precompileVerifier.address, key.publicKey)
       const call = account.interface.encodeFunctionData('migrateVerifier', [precompileVerifier.address, key.publicKey, sign(key, digest)])
@@ -185,6 +203,7 @@ describe('PqcAccount with real ML-DSA-65', function () {
       const before = await ethers.provider.getBalance(beneficiary)
       const rcpt = await sendOp(execute(beneficiary, 7, '0x'), key)
       console.log('        handleOps gas, precompile adapter (ZKNox-backed stand-in, not EIP-8355 pricing):', rcpt.gasUsed.toString())
+      expectSuccessfulUserOperation(rcpt)
       expect(await ethers.provider.getBalance(beneficiary)).to.be.gt(before)
     })
   })
